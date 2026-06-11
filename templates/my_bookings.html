@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}我的订票查询{% endblock %}
+{% block content %}
+<div class="card">
+    <div class="card-header">🔍 查询我的订票</div>
+    <form method="POST" style="display:flex; gap:12px; margin-bottom:20px;">
+        <input type="text" name="phone" class="form-control" placeholder="请输入订票时使用的手机号" value="{{ phone }}" required style="max-width:300px;">
+        <button type="submit" class="btn btn-primary">查询</button>
+    </form>
+    {% if bookings %}
+    <div class="table-wrapper">
+        <table>
+            <thead><tr><th>订票ID</th><th>状态</th><th>演出日期</th><th>剧目</th><th>座位</th><th>票价</th><th>订票时间</th><th>操作</th></tr></thead>
+            <tbody>
+                {% for b in bookings %}
+                <tr style="{% if b.status != '有效' %}opacity:0.5;{% endif %}">
+                    <td><strong>{{ b.booking_id }}</strong></td>
+                    <td>{% if b.status == '有效' %}<span class="badge badge-success">有效</span>{% elif b.status == '已取消' %}<span class="badge badge-danger">已取消</span>{% else %}<span class="badge badge-warning">已改签</span>{% endif %}</td>
+                    <td>{{ b.performance_date.strftime('%Y-%m-%d') }}</td>
+                    <td>{{ b.show_name }}</td>
+                    <td><strong>{{ b.row_label }}{{ '%02d'|format(b.seat_number) }}</strong> ({{ b.seat_type }})</td>
+                    <td>¥{{ "%.0f"|format(b.price) }}</td>
+                    <td style="font-size:12px;">{{ b.booking_time.strftime('%Y-%m-%d %H:%M') if b.booking_time else '-' }}</td>
+                    <td>{% if b.status == '有效' %}<button class="btn btn-danger btn-sm" onclick="cancelBooking({{ b.booking_id }})">取消</button>{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% elif phone %}
+    <div class="alert alert-info">未找到手机号 {{ phone }} 的订票记录</div>
+    {% else %}
+    <div style="text-align:center; color:#999; padding:40px;">请输入手机号查询您的订票</div>
+    {% endif %}
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+    async function cancelBooking(bid) {
+        if(!confirm('确定要取消订票ID '+bid+' 吗？')) return;
+        const resp = await fetch('/api/cancel', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({booking_id:bid})});
+        const result = await resp.json();
+        alert(result.message);
+        if(result.success) location.reload();
+    }
+</script>
+{% endblock %}

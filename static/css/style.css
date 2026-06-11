@@ -1,0 +1,84 @@
+body {
+    font-family: Arial, "Microsoft YaHei", sans-serif;
+    background: #f5f5f5;
+    margin: 0;
+}
+
+nav {
+    background: #333;
+    padding: 15px;
+}
+
+nav a {
+    color: white;
+    margin-right: 20px;
+    text-decoration: none;
+}
+
+.container {
+    padding: 20px;
+}
+
+.cards {
+    display: flex;
+    gap: 20px;
+}
+
+.card {
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+    width: 260px;
+}
+
+.booking-layout {
+    display: flex;
+    gap: 30px;
+}
+
+.seat-area {
+    width: 700px;
+}
+
+.seat {
+    width: 45px;
+    height: 35px;
+    margin: 4px;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+.free {
+    background: #4caf50;
+    color: white;
+}
+
+.booked {
+    background: #e53935;
+    color: white;
+    cursor: not-allowed;
+}
+
+.vip {
+    border: 3px solid gold;
+}
+
+.selected {
+    background: #2196f3 !important;
+}
+
+.form-area {
+    background: white;
+    padding: 20px;
+    width: 300px;
+    border-radius: 10px;
+}
+
+.form-area input,
+.form-area select,
+.form-area button {
+    width: 100%;
+    margin-bottom: 10px;
+    padding: 8px;
+}

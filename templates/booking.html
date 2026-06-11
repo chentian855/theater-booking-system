@@ -1,0 +1,462 @@
+{% extends "base.html" %}
+{% block title %}选座订票 - {{ perf.show_name }}{% endblock %}
+{% block extra_css %}
+<style>
+    /* 整体布局 */
+    .booking-container {
+        display: flex;
+        gap: 30px;
+        flex-wrap: wrap;
+    }
+    .seat-map-wrapper {
+        flex: 2;
+        min-width: 300px;
+    }
+    .booking-form-wrapper {
+        flex: 1;
+        min-width: 280px;
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+    }
+
+    /* 舞台区 */
+    .stage {
+        background: linear-gradient(145deg, #2c3e50, #1e2a36);
+        color: white;
+        text-align: center;
+        padding: 20px;
+        border-radius: 16px;
+        margin-bottom: 24px;
+        font-size: 20px;
+        font-weight: bold;
+        letter-spacing: 4px;
+        box-shadow: 0 6px 12px rgba(0,0,0,0.2);
+    }
+
+    /* 座位图卡片 */
+    .seat-card {
+        background: white;
+        border-radius: 20px;
+        padding: 20px;
+        box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+    }
+
+    /* 每一排 */
+    .seat-row {
+        display: flex;
+        align-items: center;
+        margin-bottom: 8px;
+    }
+    .row-label {
+        width: 45px;
+        font-weight: bold;
+        font-size: 16px;
+        color: #2c3e50;
+    }
+    .seat-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    /* 座位方块 */
+    .seat {
+        width: 48px;
+        height: 48px;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    /* 空闲普通座位 = 绿色 */
+    .seat.free {
+        background: #28a745;
+        color: white;
+        border: 1px solid #1e7e34;
+    }
+    /* 空闲贵宾座位 = 金黄色 */
+    .seat.free.vip {
+        background: #ffc107;
+        color: #6b3e00;
+        border: 2px solid #e67e22;
+        font-weight: bold;
+    }
+    /* 已订座位 = 红色 */
+    .seat.booked {
+        background: #dc3545;
+        color: white;
+        cursor: not-allowed;
+        border: 1px solid #a71d2a;
+    }
+    /* 选中的座位 = 深蓝色 */
+    .seat.selected {
+        background: #0d6efd !important;
+        color: white !important;
+        transform: scale(1.05);
+        box-shadow: 0 0 0 3px rgba(13,110,253,0.5);
+    }
+    /* 悬停效果（仅空闲座位） */
+    .seat.free:hover {
+        transform: translateY(-3px);
+        filter: brightness(1.1);
+    }
+
+    /* 图例 */
+    .legend {
+        display: flex;
+        gap: 20px;
+        margin-top: 20px;
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+    .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 14px;
+    }
+    .legend-color {
+        width: 24px;
+        height: 24px;
+        border-radius: 6px;
+    }
+    .legend-color.free { background: #28a745; }
+    .legend-color.vip { background: #ffc107; border: 1px solid #e67e22; }
+    .legend-color.booked { background: #dc3545; }
+    .legend-color.selected { background: #0d6efd; }
+
+    /* 表单卡片（通用样式） */
+    .form-card {
+        background: white;
+        border-radius: 20px;
+        padding: 20px;
+        box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+    }
+    .form-card h3 {
+        margin-top: 0;
+        margin-bottom: 20px;
+        color: #1e2a36;
+        border-left: 4px solid #0d6efd;
+        padding-left: 12px;
+    }
+    .selected-seat-info {
+        background: #e9ecef;
+        padding: 12px;
+        border-radius: 12px;
+        text-align: center;
+        margin-bottom: 20px;
+        font-size: 18px;
+        font-weight: bold;
+        color: #0d6efd;
+    }
+    .btn-book {
+        width: 100%;
+        padding: 12px;
+        font-size: 16px;
+    }
+    /* 改签模式提示 */
+    .change-mode-badge {
+        background: #fff3cd;
+        border-left: 4px solid #ffc107;
+        padding: 10px;
+        border-radius: 8px;
+        margin-bottom: 15px;
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="booking-container">
+    <!-- 左侧座位图 -->
+    <div class="seat-map-wrapper">
+        <div class="seat-card">
+            <div class="stage">🎬 舞 台 🎬</div>
+            {% for row in rows %}
+            <div class="seat-row">
+                <div class="row-label">{{ row.row_label }}排</div>
+                <div class="seat-list">
+                    {% for seat in row.seats %}
+                    <div class="seat {{ seat.status }} {% if seat.seat_type == '贵宾' %}vip{% endif %}"
+                         data-row="{{ seat.row_label }}"
+                         data-number="{{ seat.seat_number }}"
+                         data-price="{{ seat.price }}"
+                         data-status="{{ seat.status }}"
+                         data-seat-id="{{ seat.seat_id }}"
+                         onclick="onSeatClick(this)">
+                        {{ seat.seat_number }}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+            <!-- 图例 -->
+            <div class="legend">
+                <div class="legend-item"><div class="legend-color free"></div><span>空闲普通座</span></div>
+                <div class="legend-item"><div class="legend-color vip"></div><span>空闲贵宾座</span></div>
+                <div class="legend-item"><div class="legend-color booked"></div><span>已预订</span></div>
+                <div class="legend-item"><div class="legend-color selected"></div><span>当前选中</span></div>
+            </div>
+            <div style="text-align: center; margin-top: 16px; font-size: 12px; color: #6c757d;">
+                💡 点击绿色/金色座位即可预订 | 红色座位已售
+            </div>
+        </div>
+    </div>
+
+    <!-- 右侧：预订表单 + 改签面板 -->
+    <div class="booking-form-wrapper">
+        <!-- 预订卡片 -->
+        <div class="form-card">
+            <h3>🎫 填写预订信息</h3>
+            <div id="selectedDisplay" class="selected-seat-info">请点击左侧座位选择</div>
+            <form id="bookingForm">
+                <input type="hidden" id="perfId" value="{{ perf.performance_id }}">
+                <input type="hidden" id="selRow">
+                <input type="hidden" id="selNumber">
+                <div class="form-group">
+                    <label>👤 观众姓名 *</label>
+                    <input type="text" class="form-control" id="custName" required placeholder="真实姓名">
+                </div>
+                <div class="form-group">
+                    <label>📞 联系电话 *</label>
+                    <input type="text" class="form-control" id="custPhone" required placeholder="手机号码">
+                </div>
+                <div class="form-group">
+                    <label>🆔 身份证号（选填）</label>
+                    <input type="text" class="form-control" id="custIdNumber" placeholder="可选">
+                </div>
+                <div class="form-group">
+                    <label>📧 电子邮箱（选填）</label>
+                    <input type="email" class="form-control" id="custEmail" placeholder="可选">
+                </div>
+                <button type="submit" class="btn btn-success btn-book" id="submitBtn" disabled>✅ 确认预订</button>
+            </form>
+            <div id="formMsg" style="margin-top: 12px;"></div>
+        </div>
+
+        <!-- 改签卡片 -->
+        <div class="form-card">
+            <h3>🔄 改签座位</h3>
+            <div class="form-group">
+                <label>原订票ID</label>
+                <div style="display: flex; gap: 8px;">
+                    <input type="number" id="changeBookingId" class="form-control" placeholder="输入订票ID">
+                    <button type="button" class="btn btn-warning" id="enterChangeModeBtn">开始改签</button>
+                </div>
+            </div>
+            <div id="changeModeStatus" style="margin-top: 8px; font-size: 13px;"></div>
+            <div style="margin-top: 12px; text-align: center;">
+                <button type="button" class="btn btn-secondary" id="cancelChangeModeBtn" style="display: none;">取消改签模式</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let selectedSeat = null;
+    let isChangeMode = false;
+    let changeBookingId = null;
+
+    // 刷新选中座位的右侧显示
+    function updateSelectedDisplay(seatEl) {
+        const row = seatEl.dataset.row;
+        const num = seatEl.dataset.number;
+        const price = parseFloat(seatEl.dataset.price).toFixed(0);
+        const type = seatEl.classList.contains('vip') ? '贵宾座' : '普通座';
+        document.getElementById('selectedDisplay').innerHTML = `
+            🪑 ${row}排 ${num}号 &nbsp;|&nbsp; ${type}<br>
+            💰 票价：¥${price}
+        `;
+    }
+
+    // 座位点击逻辑
+    function onSeatClick(el) {
+        // 已订座位不可选
+        if (el.classList.contains('booked')) {
+            alert('⚠️ 该座位已被预订，无法选择');
+            return;
+        }
+        // 如果处于改签模式，允许选择空闲座位，无需额外检查
+        // 移除其他座位的选中样式
+        document.querySelectorAll('.seat').forEach(s => s.classList.remove('selected'));
+        el.classList.add('selected');
+        selectedSeat = el;
+
+        // 更新表单隐藏字段
+        document.getElementById('selRow').value = el.dataset.row;
+        document.getElementById('selNumber').value = el.dataset.number;
+
+        // 更新右侧显示
+        updateSelectedDisplay(el);
+
+        // 启用提交按钮（无论是预订还是改签）
+        document.getElementById('submitBtn').disabled = false;
+    }
+
+    // 进入改签模式
+    document.getElementById('enterChangeModeBtn').addEventListener('click', () => {
+        const bid = document.getElementById('changeBookingId').value.trim();
+        if (!bid) {
+            alert('请输入要改签的订票ID');
+            return;
+        }
+        if (isChangeMode) {
+            alert('已在改签模式中，请先取消或完成当前改签');
+            return;
+        }
+        isChangeMode = true;
+        changeBookingId = parseInt(bid);
+        document.getElementById('changeModeStatus').innerHTML = `
+            <div class="change-mode-badge">
+                ⚠️ 改签模式已启动 — 原订票ID: ${changeBookingId}<br>
+                请点击左侧空闲座位选择新位置，然后点击“确认改签”。
+            </div>
+        `;
+        document.getElementById('cancelChangeModeBtn').style.display = 'inline-block';
+        document.getElementById('submitBtn').innerText = '🔄 确认改签';
+        // 清空当前选中的座位（如果有）
+        if (selectedSeat) {
+            selectedSeat.classList.remove('selected');
+            selectedSeat = null;
+            document.getElementById('selectedDisplay').innerHTML = '请点击左侧座位选择';
+            document.getElementById('submitBtn').disabled = true;
+        }
+        document.getElementById('selRow').value = '';
+        document.getElementById('selNumber').value = '';
+    });
+
+    // 取消改签模式
+    document.getElementById('cancelChangeModeBtn').addEventListener('click', () => {
+        isChangeMode = false;
+        changeBookingId = null;
+        document.getElementById('changeModeStatus').innerHTML = '';
+        document.getElementById('cancelChangeModeBtn').style.display = 'none';
+        document.getElementById('submitBtn').innerText = '✅ 确认预订';
+        if (selectedSeat) {
+            document.getElementById('submitBtn').disabled = false;
+            updateSelectedDisplay(selectedSeat);
+        } else {
+            document.getElementById('submitBtn').disabled = true;
+            document.getElementById('selectedDisplay').innerHTML = '请点击左侧座位选择';
+        }
+    });
+
+    // 提交表单（预订或改签）
+    document.getElementById('bookingForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!selectedSeat) {
+            alert('请先点击左侧座位图选择座位');
+            return;
+        }
+
+        // 改签模式
+        if (isChangeMode && changeBookingId) {
+            const newRow = selectedSeat.dataset.row;
+            const newNumber = parseInt(selectedSeat.dataset.number);
+            const data = {
+                booking_id: changeBookingId,
+                new_row_label: newRow,
+                new_seat_number: newNumber
+            };
+            const submitBtn = document.getElementById('submitBtn');
+            submitBtn.disabled = true;
+            submitBtn.innerText = '改签中...';
+            try {
+                const resp = await fetch('/api/change-seat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                const result = await resp.json();
+                alert(result.message);
+                if (result.success) {
+                    location.reload();
+                } else {
+                    // 改签失败，退出改签模式
+                    isChangeMode = false;
+                    changeBookingId = null;
+                    document.getElementById('changeModeStatus').innerHTML = '';
+                    document.getElementById('cancelChangeModeBtn').style.display = 'none';
+                    document.getElementById('submitBtn').innerText = '✅ 确认预订';
+                    submitBtn.disabled = false;
+                    if (selectedSeat) {
+                        updateSelectedDisplay(selectedSeat);
+                    }
+                }
+            } catch (err) {
+                alert('网络错误：' + err.message);
+                submitBtn.disabled = false;
+                submitBtn.innerText = '🔄 确认改签';
+            }
+            return;
+        }
+
+        // 正常预订模式
+        const name = document.getElementById('custName').value.trim();
+        const phone = document.getElementById('custPhone').value.trim();
+        if (!name || !phone) {
+            alert('请填写观众姓名和联系电话');
+            return;
+        }
+
+        const data = {
+            name: name,
+            phone: phone,
+            id_number: document.getElementById('custIdNumber').value.trim(),
+            email: document.getElementById('custEmail').value.trim(),
+            performance_id: parseInt(document.getElementById('perfId').value),
+            row_label: document.getElementById('selRow').value,
+            seat_number: parseInt(document.getElementById('selNumber').value)
+        };
+
+        const submitBtn = document.getElementById('submitBtn');
+        submitBtn.disabled = true;
+        submitBtn.innerText = '提交中...';
+
+        try {
+            const resp = await fetch('/api/book', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            const result = await resp.json();
+            alert(result.message);
+            if (result.success) {
+                location.reload();
+            } else {
+                submitBtn.disabled = false;
+                submitBtn.innerText = '✅ 确认预订';
+            }
+        } catch (err) {
+            alert('网络错误：' + err.message);
+            submitBtn.disabled = false;
+            submitBtn.innerText = '✅ 确认预订';
+        }
+    });
+    // ... 原有的 submit 逻辑 ...
+
+    // 自动改签模式（如果URL带有 change_id 参数）
+    const urlParams = new URLSearchParams(window.location.search);
+    const autoChangeId = urlParams.get('change_id');
+    if (autoChangeId) {
+        // 等待页面完全加载后填入订票ID并点击“开始改签”
+        window.addEventListener('DOMContentLoaded', () => {
+            const changeInput = document.getElementById('changeBookingId');
+            const changeBtn = document.getElementById('enterChangeModeBtn');
+            if (changeInput && changeBtn) {
+                changeInput.value = autoChangeId;
+                changeBtn.click();
+            }
+        });
+    }
+</script>
+{% endblock %}

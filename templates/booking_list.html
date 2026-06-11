@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+{% block title %}订票列表 - {{ perf.show_name }}{% endblock %}
+{% block extra_css %}
+<style>
+    /* 统计卡片 */
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 16px;
+        margin-bottom: 24px;
+    }
+    .stat-card {
+        background: white;
+        border-radius: 16px;
+        padding: 16px;
+        text-align: center;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        transition: transform 0.2s;
+    }
+    .stat-card:hover { transform: translateY(-3px); }
+    .stat-number {
+        font-size: 28px;
+        font-weight: bold;
+        color: #1e2a36;
+    }
+    .stat-label {
+        font-size: 13px;
+        color: #6c757d;
+        margin-top: 4px;
+    }
+    .stat-card.revenue .stat-number { color: #e67e22; }
+    .stat-card.active .stat-number { color: #28a745; }
+    .stat-card.cancelled .stat-number { color: #dc3545; }
+
+    /* 搜索栏 */
+    .filter-bar {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 20px;
+        align-items: center;
+    }
+    .filter-bar input, .filter-bar select {
+        padding: 8px 12px;
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        font-size: 14px;
+    }
+    .filter-bar input { flex: 2; min-width: 200px; }
+    .filter-bar select { flex: 1; min-width: 120px; }
+
+    /* 表格增强 */
+    .table-wrapper {
+        overflow-x: auto;
+        border-radius: 16px;
+        background: white;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 14px;
+    }
+    th {
+        background: #f8f9fa;
+        padding: 14px 12px;
+        text-align: left;
+        font-weight: 600;
+        border-bottom: 2px solid #e9ecef;
+    }
+    td {
+        padding: 12px;
+        border-bottom: 1px solid #f0f0f0;
+        vertical-align: middle;
+    }
+    tr:hover td { background-color: #f8f9ff; }
+
+    .badge {
+        display: inline-block;
+        padding: 4px 12px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 600;
+    }
+    .badge-success { background: #d4edda; color: #155724; }
+    .badge-danger { background: #f8d7da; color: #721c24; }
+    .badge-warning { background: #fff3cd; color: #856404; }
+
+    .btn-sm {
+        padding: 4px 10px;
+        font-size: 12px;
+        margin: 0 2px;
+    }
+    .action-buttons {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card" style="padding: 24px;">
+    <!-- 演出标题 -->
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; margin-bottom: 20px;">
+        <div>
+            <h2 style="color: #1e2a36; margin: 0;">🎭 {{ perf.show_name }}</h2>
+            <p style="color: #6c757d; margin: 5px 0 0;">📅 {{ perf.performance_date }} · 🕒 {{ perf.show_time }}</p>
+        </div>
+        <a href="{{ url_for('booking', perf_id=perf.performance_id) }}" class="btn btn-primary">🎫 返回选座</a>
+    </div>
+
+    <!-- 统计卡片 -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-number">{{ stats.total }}</div>
+            <div class="stat-label">总订票数</div>
+        </div>
+        <div class="stat-card active">
+            <div class="stat-number">{{ stats.active }}</div>
+            <div class="stat-label">有效票</div>
+        </div>
+        <div class="stat-card cancelled">
+            <div class="stat-number">{{ stats.cancelled }}</div>
+            <div class="stat-label">已取消</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-number">{{ stats.changed }}</div>
+            <div class="stat-label">已改签</div>
+        </div>
+        <div class="stat-card revenue">
+            <div class="stat-number">¥{{ "%.0f"|format(stats.revenue) }}</div>
+            <div class="stat-label">总票房</div>
+        </div>
+    </div>
+
+    <!-- 搜索筛选栏 -->
+    <div class="filter-bar">
+        <input type="text" id="searchInput" placeholder="🔍 搜索观众姓名或电话..." autocomplete="off">
+        <select id="statusFilter">
+            <option value="all">全部状态</option>
+            <option value="有效">有效</option>
+            <option value="已取消">已取消</option>
+            <option value="已改签">已改签</option>
+        </select>
+        <button class="btn btn-info btn-sm" id="clearFilterBtn">清除筛选</button>
+        <button class="btn btn-secondary btn-sm" onclick="window.print()">🖨️ 打印列表</button>
+    </div>
+
+    <!-- 订票表格 -->
+    <div class="table-wrapper">
+        <table id="bookingTable">
+            <thead>
+                <tr>
+                    <th>订票ID</th>
+                    <th>状态</th>
+                    <th>座位</th>
+                    <th>类型</th>
+                    <th>票价</th>
+                    <th>观众姓名</th>
+                    <th>联系电话</th>
+                    <th>订票时间</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in bookings %}
+                <tr data-status="{{ b.status }}" data-name="{{ b.audience_name }}" data-phone="{{ b.audience_phone }}">
+                    <td><strong>{{ b.booking_id }}</strong></td>
+                    <td>
+                        {% if b.status == '有效' %}
+                        <span class="badge badge-success">有效</span>
+                        {% elif b.status == '已取消' %}
+                        <span class="badge badge-danger">已取消</span>
+                        {% else %}
+                        <span class="badge badge-warning">已改签</span>
+                        {% endif %}
+                    </td>
+                    <td><strong>{{ b.row_label }}{{ '%02d'|format(b.seat_number) }}</strong></td>
+                    <td>{{ b.seat_type }}</td>
+                    <td>¥{{ "%.0f"|format(b.price) }}</td>
+                    <td>{{ b.audience_name }}</td>
+                    <td>{{ b.audience_phone }}</td>
+                    <td style="font-size: 12px;">{{ b.booking_time.strftime('%Y-%m-%d %H:%M') if b.booking_time else '-' }}</td>
+                    <td class="action-buttons">
+                        {% if b.status == '有效' %}
+                        <button class="btn btn-danger btn-sm" onclick="cancelBooking({{ b.booking_id }})">取消</button>
+                        <a href="{{ url_for('booking', perf_id=perf.performance_id) }}?change_id={{ b.booking_id }}" class="btn btn-warning btn-sm">改签</a>
+                        {% else %}
+                        <span style="color:#aaa;">无操作</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+                {% if not bookings %}
+                <tr><td colspan="9" style="text-align:center; padding:40px;">暂无订票记录</td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // 实时搜索和筛选
+    const searchInput = document.getElementById('searchInput');
+    const statusFilter = document.getElementById('statusFilter');
+    const clearBtn = document.getElementById('clearFilterBtn');
+    const tableRows = document.querySelectorAll('#bookingTable tbody tr');
+
+    function filterTable() {
+        const keyword = searchInput.value.trim().toLowerCase();
+        const status = statusFilter.value;
+        tableRows.forEach(row => {
+            if (row.cells.length === 1) return; // 空行提示
+            const rowStatus = row.getAttribute('data-status');
+            const rowName = row.getAttribute('data-name').toLowerCase();
+            const rowPhone = row.getAttribute('data-phone').toLowerCase();
+            let matchStatus = (status === 'all' || rowStatus === status);
+            let matchKeyword = (keyword === '' || rowName.includes(keyword) || rowPhone.includes(keyword));
+            row.style.display = (matchStatus && matchKeyword) ? '' : 'none';
+        });
+    }
+
+    searchInput.addEventListener('input', filterTable);
+    statusFilter.addEventListener('change', filterTable);
+    clearBtn.addEventListener('click', () => {
+        searchInput.value = '';
+        statusFilter.value = 'all';
+        filterTable();
+    });
+
+    // 取消订票
+    async function cancelBooking(bookingId) {
+        if (!confirm('确定要取消订票ID ' + bookingId + ' 吗？')) return;
+        const resp = await fetch('/api/cancel', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ booking_id: bookingId })
+        });
+        const result = await resp.json();
+        alert(result.message);
+        if (result.success) location.reload();
+    }
+</script>
+{% endblock %}

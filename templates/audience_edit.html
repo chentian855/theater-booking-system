@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+
+{% block title %}编辑观众 - {{ audience.name }}{% endblock %}
+
+{% block content %}
+<div style="display:flex; gap:20px; flex-wrap:wrap;">
+    <!-- 编辑表单 -->
+    <div class="card" style="flex:1; min-width:350px;">
+        <div class="card-header">✏️ 修改观众资料 — ID: {{ audience.audience_id }}</div>
+
+        <form onsubmit="return updateAudience(event)">
+            <input type="hidden" id="audienceId" value="{{ audience.audience_id }}">
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>👤 姓名 *</label>
+                    <input type="text" class="form-control" id="name" value="{{ audience.name }}" required>
+                </div>
+                <div class="form-group">
+                    <label>📞 电话 *</label>
+                    <input type="text" class="form-control" id="phone" value="{{ audience.phone }}" required>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>🪪 身份证号</label>
+                    <input type="text" class="form-control" id="idNumber" value="{{ audience.id_number or '' }}">
+                </div>
+                <div class="form-group">
+                    <label>📧 电子邮箱</label>
+                    <input type="email" class="form-control" id="email" value="{{ audience.email or '' }}">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>📍 地址</label>
+                <input type="text" class="form-control" id="address" value="{{ audience.address or '' }}">
+            </div>
+            <div class="form-group">
+                <label>📝 备注</label>
+                <textarea class="form-control" id="notes" rows="3">{{ audience.notes or '' }}</textarea>
+            </div>
+
+            <div style="display:flex; gap:10px;">
+                <button type="submit" class="btn btn-success btn-lg">💾 保存修改</button>
+                <a href="{{ url_for('audience_list') }}" class="btn btn-info btn-lg">← 返回列表</a>
+            </div>
+        </form>
+        <div id="updateMsg" style="margin-top:12px;"></div>
+    </div>
+
+    <!-- 订票历史 -->
+    <div class="card" style="flex:1; min-width:400px;">
+        <div class="card-header">📋 订票记录</div>
+
+        {% if bookings %}
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>订票ID</th>
+                        <th>日期</th>
+                        <th>座位</th>
+                        <th>票价</th>
+                        <th>状态</th>
+                        <th>订票时间</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for b in bookings %}
+                    <tr>
+                        <td>{{ b.booking_id }}</td>
+                        <td>{{ b.performance_date.strftime('%m/%d') }} {{ b.show_time[:5] }}</td>
+                        <td><strong>{{ b.row_label }}{{ '%02d'|format(b.seat_number) }}</strong> {{ b.seat_type }}</td>
+                        <td>¥{{ "%.0f"|format(b.price) }}</td>
+                        <td>
+                            {% if b.status == '有效' %}
+                            <span class="badge badge-success">有效</span>
+                            {% elif b.status == '已取消' %}
+                            <span class="badge badge-danger">已取消</span>
+                            {% else %}
+                            <span class="badge badge-warning">已改签</span>
+                            {% endif %}
+                        </td>
+                        <td style="font-size:12px;">{{ b.booking_time.strftime('%m/%d %H:%M') if b.booking_time else '-' }}</td>
+                        <td>
+                            {% if b.status == '有效' %}
+                            <button class="btn btn-danger btn-sm" onclick="cancelBooking({{ b.booking_id }})">
+                                取消
+                            </button>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div style="text-align:center; color:#999; padding:40px;">该观众暂无订票记录</div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    async function updateAudience(e) {
+        e.preventDefault();
+        const data = {
+            audience_id: parseInt(document.getElementById('audienceId').value),
+            name: document.getElementById('name').value.trim(),
+            phone: document.getElementById('phone').value.trim(),
+            id_number: document.getElementById('idNumber').value.trim(),
+            email: document.getElementById('email').value.trim(),
+            address: document.getElementById('address').value.trim(),
+            notes: document.getElementById('notes').value.trim(),
+        };
+
+        if (!data.name || !data.phone) {
+            alert('姓名和电话不能为空');
+            return false;
+        }
+
+        const resp = await fetch('/api/audience/update', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(data),
+        });
+        const result = await resp.json();
+
+        const msgDiv = document.getElementById('updateMsg');
+        if (result.success) {
+            msgDiv.innerHTML = `<div class="alert alert-success">✅ ${result.message}</div>`;
+        } else {
+            msgDiv.innerHTML = `<div class="alert alert-error">❌ ${result.message}</div>`;
+        }
+        return false;
+    }
+
+    async function cancelBooking(bid) {
+        if (!confirm('确定要取消订票ID ' + bid + ' 吗？')) return;
+        const resp = await fetch('/api/cancel', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({booking_id: bid}),
+        });
+        const result = await resp.json();
+        alert(result.message);
+        if (result.success) location.reload();
+    }
+</script>
+{% endblock %}

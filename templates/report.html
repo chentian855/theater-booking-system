@@ -1,0 +1,194 @@
+{% extends "base.html" %}
+
+{% block title %}运营报表{% endblock %}
+
+{% block extra_css %}
+<style>
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 16px;
+        margin-bottom: 24px;
+    }
+    @media (max-width: 768px) {
+        .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .stat-card {
+        background: #fff;
+        border-radius: 12px;
+        padding: 20px;
+        text-align: center;
+        box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+    }
+    .stat-card .stat-icon { font-size: 32px; margin-bottom: 8px; }
+    .stat-card .stat-number { font-size: 28px; font-weight: bold; color: #1a1a2e; }
+    .stat-card .stat-label { font-size: 13px; color: #888; margin-top: 4px; }
+    .stat-card.revenue .stat-number { color: #e67e22; }
+    .stat-card.booked .stat-number { color: #e74c3c; }
+    .stat-card.free .stat-number { color: #27ae60; }
+    .stat-card.rate .stat-number { color: #0f3460; }
+
+    .daily-compare {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+        margin-bottom: 24px;
+    }
+    @media (max-width: 768px) {
+        .daily-compare { grid-template-columns: 1fr; }
+    }
+    .daily-card {
+        background: #fff;
+        border-radius: 12px;
+        box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+        overflow: hidden;
+    }
+    .daily-card .day-header {
+        padding: 16px 20px;
+        color: #fff;
+        font-weight: bold;
+        font-size: 16px;
+    }
+    .daily-card .day-header.today { background: #e74c3c; }
+    .daily-card .day-header.tomorrow { background: #f39c12; }
+    .daily-card .day-header.day-after { background: #3498db; }
+    .daily-card .day-body { padding: 16px 20px; }
+    .daily-card .day-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 6px 0;
+        border-bottom: 1px solid #f5f5f5;
+        font-size: 14px;
+    }
+    .daily-card .day-row:last-child { border-bottom: none; }
+
+    .report-section { margin-bottom: 24px; }
+    .report-section h3 { margin-bottom: 12px; color: #1a1a2e; }
+
+    .revenue-big {
+        font-size: 36px;
+        font-weight: bold;
+        color: #e67e22;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<h2 style="margin-bottom: 20px; color: #1a1a2e;">📊 运营报表</h2>
+<p style="color: #888; margin-bottom: 20px;">
+    报表日期范围：{{ today.strftime('%Y-%m-%d') }} — {{ end_date.strftime('%Y-%m-%d') }}（共3天）
+</p>
+
+<!-- 总体统计 -->
+<div class="stats-grid">
+    <div class="stat-card rate">
+        <div class="stat-icon">📈</div>
+        <div class="stat-number">{{ overall.booking_rate }}%</div>
+        <div class="stat-label">总上座率</div>
+    </div>
+    <div class="stat-card booked">
+        <div class="stat-icon">🎫</div>
+        <div class="stat-number">{{ overall.total_booked }}</div>
+        <div class="stat-label">已预订座位 / {{ overall.total_seats }} 总座位</div>
+    </div>
+    <div class="stat-card free">
+        <div class="stat-icon">🪑</div>
+        <div class="stat-number">{{ overall.total_free }}</div>
+        <div class="stat-label">空闲座位</div>
+    </div>
+    <div class="stat-card revenue">
+        <div class="stat-icon">💰</div>
+        <div class="stat-number">¥{{ "%.2f"|format(overall.total_revenue) }}</div>
+        <div class="stat-label">总票房收入</div>
+    </div>
+</div>
+
+<!-- 每日对比 -->
+<div class="report-section">
+    <h3>📅 每日统计对比</h3>
+    <div class="daily-compare">
+        {% for ds in daily_stats %}
+        <div class="daily-card">
+            <div class="day-header {{ 'today' if ds.day_label == '今天' else 'tomorrow' if ds.day_label == '明天' else 'day-after' }}">
+                {{ ds.day_label }} · {{ ds.date }}
+            </div>
+            <div class="day-body">
+                <div class="day-row">
+                    <span>总座位</span><strong>{{ ds.total }}</strong>
+                </div>
+                <div class="day-row">
+                    <span>已预订</span><strong style="color:#e74c3c;">{{ ds.booked }}</strong>
+                </div>
+                <div class="day-row">
+                    <span>空闲</span><strong style="color:#27ae60;">{{ ds.free }}</strong>
+                </div>
+                <div class="day-row">
+                    <span>贵宾座已订</span><strong style="color:#f39c12;">{{ ds.vip_booked }}</strong>
+                </div>
+                <div class="day-row">
+                    <span>普通座已订</span><strong>{{ ds.normal_booked }}</strong>
+                </div>
+                <div class="day-row" style="border-top:2px solid #eee; padding-top:8px;">
+                    <span>上座率</span><strong style="color:#0f3460; font-size:18px;">{{ ds.rate }}%</strong>
+                </div>
+                <div class="day-row">
+                    <span>收入</span><strong style="color:#e67e22; font-size:18px;">¥{{ "%.2f"|format(ds.revenue) }}</strong>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- 最近订票记录 -->
+<div class="card">
+    <div class="card-header">📋 最近订票记录 (TOP 50)</div>
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>订票ID</th>
+                    <th>状态</th>
+                    <th>日期</th>
+                    <th>座位</th>
+                    <th>票价</th>
+                    <th>观众</th>
+                    <th>电话</th>
+                    <th>订票时间</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in recent_bookings %}
+                <tr style="{% if r.status != '有效' %}opacity:0.5;{% endif %}">
+                    <td>{{ r.booking_id }}</td>
+                    <td>
+                        {% if r.status == '有效' %}
+                        <span class="badge badge-success">有效</span>
+                        {% elif r.status == '已取消' %}
+                        <span class="badge badge-danger">已取消</span>
+                        {% else %}
+                        <span class="badge badge-warning">已改签</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ r.performance_date.strftime('%m/%d') if r.performance_date else '-' }}</td>
+                    <td><strong>{{ r.row_label }}{{ '%02d'|format(r.seat_number) }}</strong></td>
+                    <td>¥{{ "%.0f"|format(r.price) }}</td>
+                    <td>{{ r.audience_name }}</td>
+                    <td>{{ r.audience_phone }}</td>
+                    <td style="font-size:12px;">{{ r.booking_time.strftime('%m/%d %H:%M') if r.booking_time else '-' }}</td>
+                </tr>
+                {% endfor %}
+                {% if not recent_bookings %}
+                <tr><td colspan="8" style="text-align:center; color:#999; padding:30px;">暂无订票记录</td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- 导出按钮 -->
+<div style="text-align:center; margin-top:20px;">
+    <button class="btn btn-info" onclick="window.print()">🖨️ 打印报表</button>
+    <span style="color:#999; font-size:12px; margin-left:8px;">（使用浏览器打印功能导出PDF）</span>
+</div>
+{% endblock %}

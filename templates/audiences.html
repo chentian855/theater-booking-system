@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+
+{% block title %}观众管理{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div class="card-header">👥 观众信息管理</div>
+
+    <div style="display:flex; gap:12px; margin-bottom:20px; align-items:center; flex-wrap:wrap;">
+        <form method="GET" style="flex:1; min-width:200px; display:flex; gap:8px;">
+            <input type="text" class="form-control" name="search" placeholder="搜索姓名或电话..."
+                   value="{{ search }}" style="max-width:350px;">
+            <button type="submit" class="btn btn-primary">🔍 搜索</button>
+            {% if search %}
+            <a href="{{ url_for('audience_list') }}" class="btn btn-info">清除</a>
+            {% endif %}
+        </form>
+        <span style="color:#999; font-size:13px;">共 {{ audiences|length }} 位观众</span>
+    </div>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>姓名</th>
+                    <th>电话</th>
+                    <th>身份证号</th>
+                    <th>邮箱</th>
+                    <th>有效订票数</th>
+                    <th>最近更新</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for a in audiences %}
+                <tr>
+                    <td>{{ a.audience_id }}</td>
+                    <td><strong>{{ a.name }}</strong></td>
+                    <td>{{ a.phone }}</td>
+                    <td>{{ a.id_number or '-' }}</td>
+                    <td>{{ a.email or '-' }}</td>
+                    <td>
+                        {% if a.active_bookings > 0 %}
+                        <span class="badge badge-success">{{ a.active_bookings }}</span>
+                        {% else %}
+                        <span class="badge badge-info">0</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ a.updated_at.strftime('%m-%d %H:%M') if a.updated_at else '-' }}</td>
+                    <td>
+                        <a href="{{ url_for('audience_edit', audience_id=a.audience_id) }}"
+                           class="btn btn-primary btn-sm">✏️ 编辑</a>
+                    </td>
+                </tr>
+                {% endfor %}
+                {% if not audiences %}
+                <tr><td colspan="8" style="text-align:center; color:#999; padding:30px;">暂无观众数据</td></tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
